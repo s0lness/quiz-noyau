@@ -1,0 +1,22 @@
+{
+  "name": "quiz-noyau",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./io": "./src/io.ts",
+    "./cartes": "./src/cartes.ts",
+    "./journal": "./src/journal.ts",
+    "./synchro": "./src/synchro.ts",
+    "./test": "./src/test.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "ts-fsrs": "^5"
+  },
+  "devDependencies": {
+    "ts-fsrs": "^5",
+    "typescript": "^5.9.0"
+  }
+}
