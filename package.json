@@ -1,7 +1,14 @@
 {
-  "name": "quiz-noyau",
-  "private": true,
+  "name": "@s0lness/quiz-noyau",
+  "version": "1.0.0",
   "type": "module",
+  "repository": "github:s0lness/quiz-noyau",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "files": [
+    "src"
+  ],
   "exports": {
     "./io": "./src/io.ts",
     "./cartes": "./src/cartes.ts",

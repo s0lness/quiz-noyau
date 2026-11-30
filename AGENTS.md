@@ -1,8 +1,8 @@
 # quiz-noyau
 
 Le noyau commun des quiz de Sylve (maps, time, bientôt flashcards) : cartes FSRS, journal des réponses, synchro hors
-ligne d'abord avec `/api/sync` et `/api/log`, tirage du mode Test. Sources TypeScript sans build, importées telles
-quelles par chaque app (`"quiz-noyau": "github:s0lness/quiz-noyau#vN"`, commit figé par le `bun.lock` de l'app).
+ligne d'abord avec `/api/sync` et `/api/log`, tirage du mode Test. Sources TypeScript sans build, publiées
+dans le registre npm privé de GitHub Packages (`@s0lness/quiz-noyau`) et importées telles quelles par chaque app.
 
 ## Lancer
 
@@ -28,7 +28,12 @@ Un changement ici se vérifie là, puis dans maps (`bun run build`).
 
 ## Publier une version
 
-Commit sur `main`, tag `vN` poussé, puis dans chaque app `bun add github:s0lness/quiz-noyau#vN`, check, push.
+Version montée dans `package.json`, commit et tag `vX.Y.Z` sur `main`, puis
+`GITHUB_PACKAGES_TOKEN=$(gh auth token) bun publish`. Dans chaque app :
+`GITHUB_PACKAGES_TOKEN=$(gh auth token) bun add @s0lness/quiz-noyau@X.Y.Z`, check, push.
+
+`bunfig.toml` (ici et dans chaque app) lit le registre `@s0lness` avec `$GITHUB_PACKAGES_TOKEN`. Bun ignore tout
+jeton pour une dépendance `github:` privée (404) : d'où le registre plutôt qu'une dépendance git.
 
 ## Pièges
 
@@ -38,5 +43,5 @@ Commit sur `main`, tag `vN` poussé, puis dans chaque app `bun add github:s0lnes
   reste. Jamais de remplacement en bloc.
 - `ts-fsrs` reste en 5 (dépendance pair `^5`) : la 6 est une autre API.
 - Les préfixes de clés et les tables D1 de chaque app ne changent jamais : `maps:`, `time:`.
-- Dépôt privé pour l'instant : Pages lit la dépendance avec le jeton GitHub posé dans chaque projet (voir l'AGENTS.md
-  de l'app).
+- Paquet privé : chaque projet Pages porte la variable `GITHUB_PACKAGES_TOKEN` (jeton GitHub classique, lecture des
+  paquets seulement). Sans elle, `bun install` répond 401 et le déploiement échoue.
