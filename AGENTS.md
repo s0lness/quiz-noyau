@@ -1,6 +1,6 @@
 # quiz-noyau
 
-Le noyau commun des quiz de Sylve (maps, time, bientôt flashcards) : cartes FSRS, journal des réponses, synchro hors
+Le noyau commun des quiz de Sylve (maps, time, flashcards) : cartes FSRS, journal des réponses, synchro hors
 ligne d'abord avec `/api/sync` et `/api/log`, tirage du mode Test. Sources TypeScript sans build, publiées
 dans le registre npm privé de GitHub Packages (`@s0lness/quiz-noyau`) et importées telles quelles par chaque app.
 
@@ -8,22 +8,30 @@ dans le registre npm privé de GitHub Packages (`@s0lness/quiz-noyau`) et import
 
 ```sh
 bun install
-bun run check   # tsc --noEmit
+bun run check   # bun test (tests/) puis tsc --noEmit
 ```
 
-Les tests vivent dans time (`bun run check` de time) : règles, fusion, journal, client relié aux vraies Functions.
-Un changement ici se vérifie là, puis dans maps (`bun run build`).
+`tests/` verrouille les primitives sans app (Undo, fusion, délai du journal, paramètres FSRS). Le reste se vérifie dans
+time (`bun run check` : règles, fusion, journal, client relié aux vraies Functions), puis dans maps (`bun run build`).
 
 ## Modules
 
 - `src/io.ts` : l'interface `Io` (`lire`, `ecrire`, `appeler`) que chaque app passe, et `ioNavigateur`.
-- `src/cartes.ts` : `creerCartes({ prefixe, io, lentMs, rapideMs })`, une carte par `carte:mode:item` sous
-  `<prefixe>:fsrs` et `<prefixe>:fsrs:dirty`. Le tirage de Révision (`pick`) reste dans chaque app : il construit
-  sur `live`, `isDue` et `retrievability`.
-- `src/journal.ts` : `creerJournal<Ligne>({ prefixe, io })`, files `<prefixe>:logq` et `<prefixe>:testq` bornées à
-  5 000 et 500.
-- `src/synchro.ts` : `creerSynchro({ prefixe, io, cartes, journal, coupe })`, clés `<prefixe>:user` et
-  `<prefixe>:sync:cursor`. `coupe` vrai = aucun appel (serveur de dev sans API).
+- `src/magasin.ts` : `creerMagasin<R>({ cle, io, prefixeCle? })`, un magasin clé → entrée datée (`ts`, `del` pour
+  une pierre tombale), le ts le plus récent gagne. `instantane` et `restaurer` pour l'Undo (restaurer met un ts neuf;
+  « jamais vue » devient une pierre tombale). Une app synchronise ses autres données (flags, éditions...) par des
+  magasins à préfixe de clé.
+- `src/cartes.ts` : `creerCartes({ prefixe, io, lentMs, rapideMs, parametres? })`, bâti sur un magasin, une carte par
+  clé sous `<prefixe>:fsrs` et `<prefixe>:fsrs:dirty`. `parametres` (rétention, poids) est lu à chaque note, le
+  planificateur refait quand ils changent. Le tirage de Révision (`pick`) reste dans chaque app : il construit sur
+  `live`, `isDue` et `retrievability` (ou `rappel`, avec les paramètres courants).
+- `src/journal.ts` : `creerJournal<Ligne extends { id }>({ prefixe, io })`, files `<prefixe>:logq` et `<prefixe>:testq`
+  bornées à 5 000 et 500. `logAnswer` (id et `ts` neufs) ou `ajouter` (ligne telle quelle), `retirer(id)` tant
+  qu'elle est en file, `localRows(garde)`.
+- `src/synchro.ts` : `creerSynchro({ prefixe, io, magasins, journal, coupe, delaiJournalMs? })`, clés `<prefixe>:user`
+  et `<prefixe>:sync:cursor`. Une ligne reçue va au magasin dont `prefixeCle` ouvre sa clé, sinon à celui qui n'en a
+  pas. `coupe` vrai = aucun appel (serveur de dev sans API). `delaiJournalMs` : une ligne ne part qu'après ce délai en
+  file (la fenêtre d'Undo; une page rechargée n'en garde aucune).
 - `src/test.ts` : sac sans remise, score, médiane, formats de durée.
 
 ## Publier une version

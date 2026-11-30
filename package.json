@@ -1,6 +1,6 @@
 {
   "name": "@s0lness/quiz-noyau",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "repository": "github:s0lness/quiz-noyau",
   "publishConfig": {
@@ -11,18 +11,20 @@
   ],
   "exports": {
     "./io": "./src/io.ts",
+    "./magasin": "./src/magasin.ts",
     "./cartes": "./src/cartes.ts",
     "./journal": "./src/journal.ts",
     "./synchro": "./src/synchro.ts",
     "./test": "./src/test.ts"
   },
   "scripts": {
-    "check": "tsc --noEmit"
+    "check": "bun test && tsc --noEmit"
   },
   "peerDependencies": {
     "ts-fsrs": "^5"
   },
   "devDependencies": {
+    "@types/bun": "^1.4.5",
     "ts-fsrs": "^5",
     "typescript": "^5.9.0"
   }

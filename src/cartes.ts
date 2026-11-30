@@ -1,5 +1,6 @@
 import { fsrs, generatorParameters, createEmptyCard, Rating, State, type Card, type Grade } from "ts-fsrs";
 import type { Io } from "./io";
+import { creerMagasin, type Wire as WireDe } from "./magasin";
 
 export const MASTERED_DAYS = 21;
 export const SOLID_DAYS = 7;
@@ -21,7 +22,7 @@ export interface SCard {
 /** `intro`: jour local de la première révision. `del`: pierre tombale d'une remise à zéro. */
 export interface Rec { c?: SCard; intro?: string; del?: 1; ts: number }
 export type RecState = Omit<Rec, "ts">;
-export interface Wire { key: string; state: RecState; ts: number }
+export type Wire = WireDe<Rec>;
 export interface Seen { id: string; stability: number; reps: number; lapses: number }
 export interface Counts { due: number; fresh: number }
 
@@ -61,6 +62,8 @@ export const isDue = (c: SCard, now: number): boolean => Date.parse(c.due) <= no
 
 export const retrievability = (c: SCard, now: number): number => F.get_retrievability(hydrate(c), new Date(now), false);
 
+export interface ParametresFsrs { retention?: number; poids?: number[] }
+
 export interface ReglagesCartes {
   /** préfixe des clés de stockage: `<prefixe>:fsrs`, `<prefixe>:fsrs:dirty` */
   prefixe: string;
@@ -68,20 +71,25 @@ export interface ReglagesCartes {
   /** une bonne réponse plus lente est notée Hard, plus rapide que `rapideMs` Easy */
   lentMs: number;
   rapideMs: number;
+  /** lus à chaque note (rétention visée, poids FSRS); sans eux, ceux de ts-fsrs */
+  parametres?: () => ParametresFsrs;
 }
 
-export function creerCartes({ prefixe, io, lentMs, rapideMs }: ReglagesCartes) {
-  const KEY = `${prefixe}:fsrs`;
-  const DIRTY = `${prefixe}:fsrs:dirty`;
-  const load = <T>(k: string, d: T): T => {
-    try { const raw = io.lire(k); return raw ? (JSON.parse(raw) as T) : d; } catch { return d; }
+export function creerCartes({ prefixe, io, lentMs, rapideMs, parametres }: ReglagesCartes) {
+  const magasin = creerMagasin<Rec>({ cle: `${prefixe}:fsrs`, io });
+  let cle = "", planif = F;
+  const fsrsDe = (): typeof F => {
+    if (!parametres) return F;
+    const p = parametres(), k = JSON.stringify([p.retention, p.poids]);
+    if (k !== cle) {
+      cle = k;
+      planif = fsrs(generatorParameters({ enable_fuzz: true, ...(p.retention ? { request_retention: p.retention } : {}), ...(p.poids ? { w: p.poids } : {}) }));
+    }
+    return planif;
   };
-  let recs: Record<string, Rec> = load(KEY, {});
-  let dirty = new Set<string>(load<string[]>(DIRTY, []));
-  const save = (): void => io.ecrire([KEY, JSON.stringify(recs)], [DIRTY, JSON.stringify([...dirty])]);
 
   function live(key: string): SCard | null {
-    const r = recs[key];
+    const r = magasin.get(key);
     return r && !r.del && r.c ? r.c : null;
   }
 
@@ -95,11 +103,9 @@ export function creerCartes({ prefixe, io, lentMs, rapideMs }: ReglagesCartes) {
   /** Pour une note choisie (fiches); passer le même `now` que previewIntervals pour tenir l'intervalle montré. */
   function rateGrade(key: string, g: Grade, now = new Date()): Grade {
     const prev = live(key);
-    const next = F.next(prev ? hydrate(prev) : createEmptyCard(now), now, g).card;
-    const intro = prev ? (recs[key]?.intro ?? today(now)) : today(now);
-    recs[key] = { c: serialize(next), intro, ts: Date.now() };
-    dirty.add(key);
-    save();
+    const next = fsrsDe().next(prev ? hydrate(prev) : createEmptyCard(now), now, g).card;
+    const intro = prev ? (magasin.get(key)?.intro ?? today(now)) : today(now);
+    magasin.set(key, { c: serialize(next), intro, ts: Date.now() });
     return g;
   }
 
@@ -107,7 +113,7 @@ export function creerCartes({ prefixe, io, lentMs, rapideMs }: ReglagesCartes) {
 
   function previewIntervals(key: string, now = new Date()): Record<number, number> {
     const prev = live(key);
-    const log = F.repeat(prev ? hydrate(prev) : createEmptyCard(now), now);
+    const log = fsrsDe().repeat(prev ? hydrate(prev) : createEmptyCard(now), now);
     const out: Record<number, number> = {};
     for (const g of GRADES) out[g] = log[g].card.due.getTime() - now.getTime();
     return out;
@@ -153,51 +159,21 @@ export function creerCartes({ prefixe, io, lentMs, rapideMs }: ReglagesCartes) {
 
   /** Pierres tombales, pour que la remise à zéro atteigne les autres appareils au lieu d'être ressuscitée. */
   function resetCarte(carte: string, modes: string[], ids: string[]): void {
-    const ts = Date.now();
+    const ts = Date.now(), tombes: [string, Rec][] = [];
     for (const mode of modes) for (const id of ids) {
       const k = cardKey(carte, mode, id);
-      if (!recs[k]) continue;
-      recs[k] = { del: 1, ts };
-      dirty.add(k);
+      if (magasin.get(k)) tombes.push([k, { del: 1, ts }]);
     }
-    save();
+    magasin.setMany(tombes);
   }
 
-  const pending = (): Wire[] => [...dirty].filter((k) => recs[k]).map((k) => {
-    const { ts, ...state } = recs[k]!;
-    return { key: k, state, ts };
-  });
-
-  function markSent(sent: Wire[]): void {
-    for (const w of sent) if (recs[w.key]?.ts === w.ts) dirty.delete(w.key);
-    save();
-  }
-
-  /** CRITIQUE: fusion dans l'état local COURANT, une entrée locale au ts strictement plus récent reste. Jamais de remplacement en bloc. */
-  function mergeRemote(rows: Wire[]): number {
-    let changed = 0;
-    for (const w of rows) {
-      const local = recs[w.key];
-      if (local && local.ts >= w.ts) continue;
-      recs[w.key] = { ...w.state, ts: w.ts };
-      dirty.delete(w.key);
-      changed++;
-    }
-    if (changed) save();
-    return changed;
-  }
-
-  const hasPending = (): boolean => dirty.size > 0;
-
-  function wipeLocal(): void {
-    recs = {};
-    dirty = new Set();
-    save();
-  }
+  const { pending, markSent, mergeRemote, hasPending, wipeLocal, instantane, restaurer, prefixeCle } = magasin;
+  /** La chance de rappel d'une carte maintenant, avec les paramètres courants. */
+  const rappel = (c: SCard, now: number): number => fsrsDe().get_retrievability(hydrate(c), new Date(now), false);
 
   return {
-    live, gradeFor, rate, rateGrade, previewIntervals, counts, nextDue, mastered, progress, resetCarte,
-    pending, markSent, mergeRemote, hasPending, wipeLocal,
+    live, gradeFor, rate, rateGrade, previewIntervals, counts, nextDue, mastered, progress, resetCarte, rappel,
+    instantane, restaurer, prefixeCle, pending, markSent, mergeRemote, hasPending, wipeLocal,
   };
 }
 

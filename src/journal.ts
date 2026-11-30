@@ -1,6 +1,5 @@
 import type { Io } from "./io";
 
-export interface LigneBase { id: string; ts: string; carte: string; mode: string; ok: 0 | 1 }
 export interface TestRow {
   id: string;
   ts_start: string;
@@ -26,18 +25,38 @@ export const LOG_MAX = 5000;
 export const TESTS_MAX = 500;
 
 /** Files `<prefixe>:logq` et `<prefixe>:testq`, bornées tant que le serveur ne les a pas reçues (les plus anciennes tombent). */
-export function creerJournal<L extends LigneBase>({ prefixe, io }: { prefixe: string; io: Io }) {
+export function creerJournal<L extends { id: string }>({ prefixe, io }: { prefixe: string; io: Io }) {
   const LQ = `${prefixe}:logq`;
   const TQ = `${prefixe}:testq`;
   const load = <T>(k: string): T[] => {
     try { const v: unknown = JSON.parse(io.lire(k) ?? "[]"); return Array.isArray(v) ? (v as T[]) : []; } catch { return []; }
   };
   const store = (k: string, v: unknown[]): void => io.ecrire([k, JSON.stringify(v)]);
+  /** L'heure d'entrée en file de chaque ligne de cette page (la fenêtre d'Undo); après un rechargement, aucune. */
+  const entree = new Map<string, number>();
 
-  function logAnswer(r: Omit<L, "id" | "ts">): void {
+  /** Ajoute une ligne avec un id neuf et son heure (`ts`), rend l'id. */
+  function logAnswer(r: Omit<L, "id" | "ts">): string {
+    const id = uuid();
+    ajouter({ id, ts: new Date().toISOString(), ...r } as unknown as L);
+    return id;
+  }
+
+  /** Ajoute une ligne telle quelle (son id fourni). */
+  function ajouter(l: L): void {
     const q = load<L>(LQ);
-    q.push({ id: uuid(), ts: new Date().toISOString(), ...r } as L);
+    q.push(l);
+    entree.set(l.id, Date.now());
     store(LQ, q.slice(-LOG_MAX));
+  }
+
+  /** Retire une ligne encore en file (Undo); faux si elle est déjà partie. */
+  function retirer(id: string): boolean {
+    const q = load<L>(LQ), reste = q.filter((x) => x.id !== id);
+    if (reste.length === q.length) return false;
+    store(LQ, reste);
+    entree.delete(id);
+    return true;
   }
 
   function logTest(t: TestRow): void {
@@ -46,9 +65,14 @@ export function creerJournal<L extends LigneBase>({ prefixe, io }: { prefixe: st
     store(TQ, q.slice(-TESTS_MAX));
   }
 
-  const localRows = (carte: string, mode: string): L[] => load<L>(LQ).filter((r) => r.carte === carte && r.mode === mode);
+  const localRows = (garde: (l: L) => boolean): L[] => load<L>(LQ).filter(garde);
 
-  const queued = (max: number): { rows: L[]; tests: TestRow[] } => ({ rows: load<L>(LQ).slice(0, max), tests: load<TestRow>(TQ).slice(0, 50) });
+  /** Les lignes à envoyer: au plus `max`, sans celles entrées en file depuis moins de `delaiMs`. */
+  function queued(max: number, delaiMs = 0): { rows: L[]; tests: TestRow[] } {
+    const avant = Date.now() - delaiMs, q = load<L>(LQ);
+    const rows = delaiMs ? q.filter((l) => (entree.get(l.id) ?? 0) <= avant) : q;
+    return { rows: rows.slice(0, max), tests: load<TestRow>(TQ).slice(0, 50) };
+  }
 
   /** Par id: la file a pu grandir pendant la requête. */
   function dropFlushed(rowIds: string[], testIds: string[]): void {
@@ -64,7 +88,7 @@ export function creerJournal<L extends LigneBase>({ prefixe, io }: { prefixe: st
     store(TQ, []);
   }
 
-  return { logAnswer, logTest, localRows, queued, dropFlushed, queueSize, clearQueues, load, store };
+  return { logAnswer, ajouter, retirer, logTest, localRows, queued, dropFlushed, queueSize, clearQueues, load, store };
 }
 
 export type Journal = Pick<ReturnType<typeof creerJournal>, "queued" | "dropFlushed" | "queueSize" | "clearQueues">;
