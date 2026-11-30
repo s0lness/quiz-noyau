@@ -23,6 +23,8 @@ export function creerMagasin<R extends Entree>({ cle, io, prefixeCle }: Reglages
   const save = (): void => io.ecrire([cle, JSON.stringify(recs)], [DIRTY, JSON.stringify([...dirty])]);
 
   const get = (key: string): R | undefined => recs[key];
+  /** Toutes les entrées, pierres tombales comprises, sans copie: à lire, jamais à modifier. */
+  const entrees = (): readonly (readonly [string, Readonly<R>])[] => Object.entries(recs);
 
   function set(key: string, r: R): void {
     recs[key] = r;
@@ -76,7 +78,7 @@ export function creerMagasin<R extends Entree>({ cle, io, prefixeCle }: Reglages
     save();
   }
 
-  return { prefixeCle, get, set, setMany, instantane, restaurer, pending, markSent, mergeRemote, hasPending, wipeLocal };
+  return { prefixeCle, get, entrees, set, setMany, instantane, restaurer, pending, markSent, mergeRemote, hasPending, wipeLocal };
 }
 
 /** Ce que la synchro demande à un magasin. */

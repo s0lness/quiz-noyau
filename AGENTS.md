@@ -18,7 +18,7 @@ time (`bun run check` : règles, fusion, journal, client relié aux vraies Funct
 
 - `src/io.ts` : l'interface `Io` (`lire`, `ecrire`, `appeler`) que chaque app passe, et `ioNavigateur`.
 - `src/magasin.ts` : `creerMagasin<R>({ cle, io, prefixeCle? })`, un magasin clé → entrée datée (`ts`, `del` pour
-  une pierre tombale), le ts le plus récent gagne. `instantane` et `restaurer` pour l'Undo (restaurer met un ts neuf;
+  une pierre tombale), le ts le plus récent gagne. `entrees()` pour tout parcourir (sans copie, pierres tombales comprises), `instantane` et `restaurer` pour l'Undo (restaurer met un ts neuf;
   « jamais vue » devient une pierre tombale). Une app synchronise ses autres données (flags, éditions...) par des
   magasins à préfixe de clé.
 - `src/cartes.ts` : `creerCartes({ prefixe, io, lentMs, rapideMs, parametres? })`, bâti sur un magasin, une carte par

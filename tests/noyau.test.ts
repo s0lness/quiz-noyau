@@ -28,6 +28,7 @@ test("restaurer remet l'entrée d'avant avec un ts neuf, et une pierre tombale p
   m.restaurer("b", undefined);
   expect(m.get("b")!.del).toBe(1);
   expect(m.pending().map((w) => w.key).sort()).toEqual(["a", "b"]);
+  expect(m.entrees().map(([k]) => k).sort()).toEqual(["a", "b"]);
 });
 
 test("mergeRemote garde l'entrée locale au ts strictement plus récent ou égal", () => {

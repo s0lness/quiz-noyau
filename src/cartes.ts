@@ -167,13 +167,13 @@ export function creerCartes({ prefixe, io, lentMs, rapideMs, parametres }: Regla
     magasin.setMany(tombes);
   }
 
-  const { pending, markSent, mergeRemote, hasPending, wipeLocal, instantane, restaurer, prefixeCle } = magasin;
+  const { pending, markSent, mergeRemote, hasPending, wipeLocal, instantane, restaurer, prefixeCle, entrees } = magasin;
   /** La chance de rappel d'une carte maintenant, avec les paramètres courants. */
   const rappel = (c: SCard, now: number): number => fsrsDe().get_retrievability(hydrate(c), new Date(now), false);
 
   return {
     live, gradeFor, rate, rateGrade, previewIntervals, counts, nextDue, mastered, progress, resetCarte, rappel,
-    instantane, restaurer, prefixeCle, pending, markSent, mergeRemote, hasPending, wipeLocal,
+    entrees, instantane, restaurer, prefixeCle, pending, markSent, mergeRemote, hasPending, wipeLocal,
   };
 }
 
