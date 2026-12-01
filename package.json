@@ -1,17 +1,17 @@
 {
-  "name": "@s0lness/quiz-noyau",
-  "version": "2.1.1",
+  "name": "@s0lness/quiz-core",
+  "version": "3.0.0",
   "type": "module",
-  "repository": "github:s0lness/quiz-noyau",
+  "repository": "github:s0lness/quiz-core",
   "files": [
     "src"
   ],
   "exports": {
     "./io": "./src/io.ts",
-    "./magasin": "./src/magasin.ts",
-    "./cartes": "./src/cartes.ts",
-    "./journal": "./src/journal.ts",
-    "./synchro": "./src/synchro.ts",
+    "./store": "./src/store.ts",
+    "./cards": "./src/cards.ts",
+    "./log": "./src/log.ts",
+    "./sync": "./src/sync.ts",
     "./test": "./src/test.ts"
   },
   "scripts": {

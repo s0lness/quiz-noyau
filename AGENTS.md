@@ -1,50 +1,52 @@
-# quiz-noyau
+# quiz-core
 
-Le noyau commun de trois apps de quiz (maps, time, flashcards) : cartes FSRS, journal des réponses, synchro hors
-ligne d'abord avec `/api/sync` et `/api/log`, tirage du mode Test. Sources TypeScript sans build, dépôt public,
-importé par chaque app comme dépendance git figée sur un tag (`github:s0lness/quiz-noyau#vX.Y.Z`).
+The shared core of three quiz apps (maps, time, flashcards): FSRS cards, answer log, offline-first sync with
+`/api/sync` and `/api/log`, Test mode draw. TypeScript sources with no build, public repo, imported by each app as a
+git dependency pinned to a tag (`github:s0lness/quiz-core#vX.Y.Z`).
 
-## Lancer
+## Run
 
 ```sh
 bun install
-bun run check   # bun test (tests/) puis tsc --noEmit
+bun run check   # bun test (tests/) then tsc --noEmit
 ```
 
-`tests/` verrouille les primitives sans app (Undo, fusion, délai du journal, paramètres FSRS). Le reste se vérifie dans
-time (`bun run check` : règles, fusion, journal, client relié aux vraies Functions), puis dans maps (`bun run build`).
+`tests/` locks the primitives without an app (Undo, merge, log delay, FSRS parameters). The rest is checked in time
+(`bun run check`: rules, merge, log, client wired to the real Functions), then in maps (`bun run build`).
 
 ## Modules
 
-- `src/io.ts` : l'interface `Io` (`lire`, `ecrire`, `appeler`) que chaque app passe, et `ioNavigateur`.
-- `src/magasin.ts` : `creerMagasin<R>({ cle, io, prefixeCle? })`, un magasin clé → entrée datée (`ts`, `del` pour
-  une pierre tombale), le ts le plus récent gagne. `entrees()` pour tout parcourir (sans copie, pierres tombales comprises), `instantane` et `restaurer` pour l'Undo (restaurer met un ts neuf;
-  « jamais vue » devient une pierre tombale). Une app synchronise ses autres données (flags, éditions...) par des
-  magasins à préfixe de clé.
-- `src/cartes.ts` : `creerCartes({ prefixe, io, lentMs, rapideMs, parametres? })`, bâti sur un magasin, une carte par
-  clé sous `<prefixe>:fsrs` et `<prefixe>:fsrs:dirty`. `parametres` (rétention, poids) est lu à chaque note, le
-  planificateur refait quand ils changent. Le tirage de Révision (`pick`) reste dans chaque app : il construit sur
-  `live`, `isDue` et `retrievability` (ou `rappel`, avec les paramètres courants).
-- `src/journal.ts` : `creerJournal<Ligne extends { id }>({ prefixe, io })`, files `<prefixe>:logq` et `<prefixe>:testq`
-  bornées à 5 000 et 500. `logAnswer` (id et `ts` neufs) ou `ajouter` (ligne telle quelle), `retirer(id)` tant
-  qu'elle est en file, `localRows(garde)`.
-- `src/synchro.ts` : `creerSynchro({ prefixe, io, magasins, journal, coupe, delaiJournalMs? })`, clés `<prefixe>:user`
-  et `<prefixe>:sync:cursor`. Une ligne reçue va au magasin dont `prefixeCle` ouvre sa clé, sinon à celui qui n'en a
-  pas. `coupe` vrai = aucun appel (serveur de dev sans API). `delaiJournalMs` : une ligne ne part qu'après ce délai en
-  file (la fenêtre d'Undo; une page rechargée n'en garde aucune).
-- `src/test.ts` : sac sans remise, score, médiane, formats de durée.
+- `src/io.ts`: the `Io` interface (`read`, `write`, `request`) every app passes, and `browserIo`.
+- `src/store.ts`: `createStore<R>({ storageKey, io, keyPrefix? })`, a key → timestamped entry store (`ts`, `del` for
+  a tombstone), the most recent ts wins. `entries()` walks everything (no copy, tombstones included), `snapshot` and
+  `restore` for Undo (restore sets a fresh ts; "never seen" becomes a tombstone). An app syncs its other data (flags,
+  edits...) through stores with a key prefix.
+- `src/cards.ts`: `createCards({ prefix, io, slowMs, fastMs, params? })`, built on a store, one card per key under
+  `<prefix>:fsrs` and `<prefix>:fsrs:dirty`. `params` (retention, weights) is read at every rating, the scheduler is
+  rebuilt when they change. The Review pick stays in each app: it builds on `live`, `isDue` and `retrievability` (or
+  `recall`, with the current parameters).
+- `src/log.ts`: `createLog<Row extends { id }>({ prefix, io })`, queues `<prefix>:logq` and `<prefix>:testq` bounded
+  at 5,000 and 500. `logAnswer` (fresh id and `ts`) or `add` (row as is), `remove(id)` while it is queued,
+  `localRows(keep)`.
+- `src/sync.ts`: `createSync({ prefix, io, stores, log, disabled, logDelayMs? })`, keys `<prefix>:user` and
+  `<prefix>:sync:cursor`. A received row goes to the store whose `keyPrefix` starts its key, otherwise to the one
+  without a prefix. `disabled` true = no call (dev server without an API). `logDelayMs`: a row leaves only after this
+  delay in the queue (the Undo window; a reloaded page keeps none).
+- `src/test.ts`: bag without replacement, score, median, duration formats.
 
-## Publier une version
+## Release
 
-Version montée dans `package.json`, commit et tag `vX.Y.Z` poussés sur `main`. Dans chaque app :
-`bun add github:s0lness/quiz-noyau#vX.Y.Z`, check, push. Aucun registre ni jeton.
+Bump the version in `package.json`, commit and push a `vX.Y.Z` tag on `main`. In each app:
+`bun add github:s0lness/quiz-core#vX.Y.Z`, check, push. No registry, no token.
 
-## Pièges
+## Pitfalls
 
-- Aucune dépendance à Vite ni au DOM hors de `synchro.ts` (`window`, `document`, `navigator`) : flashcards se
-  construit avec `bun build`.
-- CRITIQUE : `mergeRemote` fusionne dans l'état local courant, une entrée locale au `ts` strictement plus récent
-  reste. Jamais de remplacement en bloc.
-- `ts-fsrs` reste en 5 (dépendance pair `^5`) : la 6 est une autre API.
-- Les préfixes de clés et les tables D1 de chaque app ne changent jamais : `maps:`, `time:`.
-- Dépôt public : rien de propre à une app ni à une machine ici (pas de données, de clé, de chemin local).
+- No dependency on Vite, nor on the DOM outside `sync.ts` (`window`, `document`, `navigator`): flashcards builds
+  with `bun build`.
+- CRITICAL: `mergeRemote` merges into the current local state, a local entry with a strictly newer `ts` stays. Never
+  a bulk replace.
+- `ts-fsrs` stays on 5 (peer dependency `^5`): 6 is a different API.
+- Storage keys, wire fields and each app's D1 tables never change (`maps:`, `time:`, `<prefix>:fsrs`, `carte` in a
+  test row): renaming them would orphan the data already on devices and in D1.
+- User-facing strings are French (`BUCKETS`, `fmtInterval`, `fmtSec`, `fmtDur`): the three apps are in French.
+- Public repo: nothing specific to an app or a machine here (no data, key or local path).
