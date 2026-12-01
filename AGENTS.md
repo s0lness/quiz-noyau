@@ -1,8 +1,8 @@
 # quiz-noyau
 
-Le noyau commun des quiz de Sylve (maps, time, flashcards) : cartes FSRS, journal des réponses, synchro hors
-ligne d'abord avec `/api/sync` et `/api/log`, tirage du mode Test. Sources TypeScript sans build, publiées
-dans le registre npm privé de GitHub Packages (`@s0lness/quiz-noyau`) et importées telles quelles par chaque app.
+Le noyau commun de trois apps de quiz (maps, time, flashcards) : cartes FSRS, journal des réponses, synchro hors
+ligne d'abord avec `/api/sync` et `/api/log`, tirage du mode Test. Sources TypeScript sans build, dépôt public,
+importé par chaque app comme dépendance git figée sur un tag (`github:s0lness/quiz-noyau#vX.Y.Z`).
 
 ## Lancer
 
@@ -36,12 +36,8 @@ time (`bun run check` : règles, fusion, journal, client relié aux vraies Funct
 
 ## Publier une version
 
-Version montée dans `package.json`, commit et tag `vX.Y.Z` sur `main`, puis
-`GITHUB_PACKAGES_TOKEN=$(gh auth token) bun publish`. Dans chaque app :
-`GITHUB_PACKAGES_TOKEN=$(gh auth token) bun add @s0lness/quiz-noyau@X.Y.Z`, check, push.
-
-`bunfig.toml` (ici et dans chaque app) lit le registre `@s0lness` avec `$GITHUB_PACKAGES_TOKEN`. Bun ignore tout
-jeton pour une dépendance `github:` privée (404) : d'où le registre plutôt qu'une dépendance git.
+Version montée dans `package.json`, commit et tag `vX.Y.Z` poussés sur `main`. Dans chaque app :
+`bun add github:s0lness/quiz-noyau#vX.Y.Z`, check, push. Aucun registre ni jeton.
 
 ## Pièges
 
@@ -51,5 +47,4 @@ jeton pour une dépendance `github:` privée (404) : d'où le registre plutôt q
   reste. Jamais de remplacement en bloc.
 - `ts-fsrs` reste en 5 (dépendance pair `^5`) : la 6 est une autre API.
 - Les préfixes de clés et les tables D1 de chaque app ne changent jamais : `maps:`, `time:`.
-- Paquet privé : chaque projet Pages porte la variable `GITHUB_PACKAGES_TOKEN` (jeton GitHub classique, lecture des
-  paquets seulement). Sans elle, `bun install` répond 401 et le déploiement échoue.
+- Dépôt public : rien de propre à une app ni à une machine ici (pas de données, de clé, de chemin local).

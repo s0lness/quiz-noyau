@@ -1,2 +1,0 @@
-[install.scopes]
-"@s0lness" = { url = "https://npm.pkg.github.com", token = "$GITHUB_PACKAGES_TOKEN" }

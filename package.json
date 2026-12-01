@@ -1,11 +1,8 @@
 {
   "name": "@s0lness/quiz-noyau",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "type": "module",
   "repository": "github:s0lness/quiz-noyau",
-  "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
-  },
   "files": [
     "src"
   ],
